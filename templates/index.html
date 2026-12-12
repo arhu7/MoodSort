@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="intro">
+  <p class="eyebrow">Playlist mood sorter</p>
+  <h1>Sort a playlist by how it sounds.</h1>
+  <p class="lede">
+    Build a playlist or upload one. K-Means clustering groups the songs into {{ k }} moods
+    using eight audio features, learned from a catalogue of {{ "{:,}".format(catalogue_size) }} tracks.
+  </p>
+</section>
+
+<div class="workspace">
+  <section class="panel" aria-labelledby="playlist-title">
+    <div class="panel-head">
+      <h2 id="playlist-title">Playlist</h2>
+      <span class="count" id="playlist-count">0 songs</span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="search">Search</button>
+      <button role="tab" aria-selected="false" data-tab="upload">Upload CSV</button>
+    </div>
+
+    <div class="tab-body" id="tab-search">
+      <label class="field">
+        <span class="sr-only">Search the catalogue</span>
+        <input type="search" id="search" placeholder="Song or artist" autocomplete="off">
+      </label>
+      <ul class="results" id="search-results"></ul>
+    </div>
+
+    <div class="tab-body" id="tab-upload" hidden>
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="file" accept=".csv,text/csv">
+        <strong>Choose a CSV file</strong>
+        <span>or drop it here. Up to 500 tracks, 2 MB.</span>
+      </label>
+      <p class="hint">
+        The file needs a Spotify track ID or URI column, or track and artist name columns.
+        Exports from tools such as Exportify work as they are.
+      </p>
+    </div>
+
+    <ul class="playlist" id="playlist"></ul>
+    <p class="empty" id="playlist-empty">
+      No songs yet. Search above, or <button class="link" id="sample">load a sample playlist</button>.
+    </p>
+
+    <div class="panel-actions">
+      <button class="btn primary" id="sort" disabled>Sort playlist</button>
+      <button class="btn" id="clear" disabled>Clear</button>
+    </div>
+    <p class="message" id="message" role="status"></p>
+  </section>
+
+  <section class="output" id="output" aria-live="polite">
+    <div class="placeholder" id="placeholder">
+      <p class="eyebrow">Result</p>
+      <p>Your sorted playlist will appear here.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
