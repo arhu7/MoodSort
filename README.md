@@ -1,9 +1,8 @@
 # MoodSort
 
 Sorts a playlist into moods with K-Means clustering on Spotify audio features.
-AIL-301 Machine Learning Lab project, Bahria University Karachi.
-
-Team: Naveed, Abdullah, Arham Abbas
+Built as the final project for (AIL-301) Machine Learning course at Bahria University Karachi by Arham Abbas, Abdullah and Naveed.
+**Live Demo:** [https://moodsort.onrender.com/](https://moodsort.onrender.com/)
 
 ## Run it
 
@@ -83,9 +82,11 @@ Songs that cannot be matched are listed under the result.
 
 ## Deploying
 
-The app is a standard WSGI app. On a Linux host:
+The app is a standard WSGI app. For Render, set the Root Directory to
+`machine-learning/projects/mood_sort`, use `pip install -r requirements.txt` as the build
+command, and use this start command:
 
-    gunicorn app:app
+    gunicorn app:app --bind 0.0.0.0:$PORT
 
-Run `train.py` first, or copy the `models/` folder up with the code. The `Procfile` covers hosts
-that read one.
+The `models/` folder and built `static/dist/` frontend must be present in the deployed project.
+The model bundle and report are loaded once when each server process starts.
