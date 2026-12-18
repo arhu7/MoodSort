@@ -12,6 +12,7 @@ export default function Sorter({ meta }) {
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState({ text: "", error: false });
   const [busy, setBusy] = useState(false);
+  const [sampleLoading, setSampleLoading] = useState(false);
 
   // Warm the backdrop cache while the user is still building a playlist.
   useEffect(() => {
@@ -20,12 +21,18 @@ export default function Sorter({ meta }) {
   }, []);
 
   const say = useCallback((text = "", error = false) => setMessage({ text, error }), []);
+  const onPlaylistChange = useCallback((text = "Playlist updated. Sort it to refresh the results.") => {
+    setResult(null);
+    say(text);
+  }, [say]);
+  const isBusy = busy || sampleLoading;
 
   const show = useCallback(async (data) => {
     await getBackdrop();
     setResult(data);
     if (window.matchMedia("(max-width: 900px)").matches) {
-      requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ behavior: "smooth" }));
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      requestAnimationFrame(() => document.getElementById("output")?.scrollIntoView({ behavior }));
     }
   }, []);
 
@@ -39,11 +46,12 @@ export default function Sorter({ meta }) {
         body: JSON.stringify({ tracks: tracks.map((t) => t.id) }),
       });
       await show(data);
-      say();
+      say(`${data.total} songs sorted into ${data.moods.length} moods.`);
     } catch (err) {
       say(err.message, true);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }, [say, show]);
 
   const sort = useCallback(() => sortTracks(playlist), [sortTracks, playlist]);
@@ -51,19 +59,40 @@ export default function Sorter({ meta }) {
   // Gallery actions
   const addedIds = useMemo(() => new Set(playlist.map((t) => t.id)), [playlist]);
   const addOne = useCallback((track) => {
+    onPlaylistChange();
     setPlaylist((list) => (list.some((t) => t.id === track.id) ? list : [...list, track]));
-  }, []);
+  }, [onPlaylistChange]);
   const addAll = useCallback((tracks) => {
+    const newTracks = tracks.filter((track) => !addedIds.has(track.id));
+    if (newTracks.length === 0) return;
+    onPlaylistChange();
     setPlaylist((list) => {
       const have = new Set(list.map((t) => t.id));
-      return [...list, ...tracks.filter((t) => !have.has(t.id))];
+      return [...list, ...newTracks.filter((t) => !have.has(t.id))];
     });
-  }, []);
+  }, [addedIds, onPlaylistChange]);
   const sortNow = useCallback((tracks) => {
     setPlaylist(tracks);
-    document.getElementById("output")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    onPlaylistChange();
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.getElementById("output")?.scrollIntoView({ behavior, block: "start" });
     sortTracks(tracks);
-  }, [sortTracks]);
+  }, [onPlaylistChange, sortTracks]);
+
+  const loadSample = useCallback(async () => {
+    say("Loading sample playlist…");
+    setSampleLoading(true);
+    try {
+      const tracks = await api("/api/sample");
+      setPlaylist(tracks);
+      onPlaylistChange();
+      say(`${tracks.length} sample songs loaded. Sort to see mood groups.`);
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      setSampleLoading(false);
+    }
+  }, [onPlaylistChange, say]);
 
   const drag = useDrag();
 
@@ -84,14 +113,17 @@ export default function Sorter({ meta }) {
     form.append("file", file);
     try {
       const data = await api("/api/upload", { method: "POST", body: form });
-      setPlaylist(data.moods.flatMap((m) => m.tracks.filter((t) => t.id)));
+      const tracks = data.moods.flatMap((m) => m.tracks.filter((t) => t.id));
+      setPlaylist(tracks);
+      onPlaylistChange();
       await show(data);
       say(`${data.total} of ${data.total + data.unmatched.length} tracks matched.`);
     } catch (err) {
       say(err.message, true);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-  }, [say, show]);
+  }, [onPlaylistChange, say, show]);
 
   return (
     <>
@@ -129,22 +161,24 @@ export default function Sorter({ meta }) {
           setPlaylist={setPlaylist}
           onSort={sort}
           onUpload={upload}
-          busy={busy}
+          onLoadSample={loadSample}
+          onPlaylistChange={onPlaylistChange}
+          busy={isBusy}
+          loadingSample={sampleLoading}
           message={message}
-          say={say}
         />
-        <section className="output" id="output" aria-live="polite">
+        <section className="output" id="output" aria-busy={isBusy}>
           {result ? <Results key={result.total + ":" + result.moods.map((m) => m.tracks.length).join()} result={result} /> : (
             <div className="placeholder" data-spotlight>
               <Equalizer bars={24} className="eq-big" />
               <p className="eyebrow">Result</p>
-              <p>Your sorted playlist will appear here.</p>
+              <p>{playlist.length > 0 ? "Playlist updated. Sort it to see results for this selection." : "Your sorted playlist will appear here."}</p>
             </div>
           )}
         </section>
       </div>
 
-      <Gallery addedIds={addedIds} onAdd={addOne} onAddAll={addAll} onSortNow={sortNow} busy={busy} />
+      <Gallery addedIds={addedIds} onAdd={addOne} onAddAll={addAll} onSortNow={sortNow} busy={isBusy} />
     </>
   );
 }

@@ -94,7 +94,7 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
               {active.note && <p className="note">{active.note}</p>}
             </div>
             <div className="tracklist-actions">
-              <button className="btn" onClick={() => onAddAll(active.tracks)}>Add all</button>
+              <button className="btn" disabled={busy} onClick={() => onAddAll(active.tracks)}>Add all</button>
               <button className="btn primary" disabled={busy} onClick={() => onSortNow(active.tracks)}>Sort these</button>
             </div>
           </div>
@@ -117,7 +117,7 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
                   >
                     <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z" /></svg>
                   </a>
-                  <button type="button" className={`add-pill${added ? " added" : ""}`} disabled={added} onClick={() => onAdd(t)}>
+                  <button type="button" className={`add-pill${added ? " added" : ""}`} disabled={added || busy} onClick={() => onAdd(t)}>
                     {added ? "Added" : "Add"}
                   </button>
                 </li>

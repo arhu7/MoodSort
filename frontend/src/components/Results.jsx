@@ -79,9 +79,17 @@ function Results({ result }) {
       </div>
 
       {backdrop && <MoodMap backdrop={backdrop} result={result} />}
+      <ul className="map-legend" aria-label="Mood color key">
+        {result.moods.map((mood) => (
+          <li key={mood.cluster}>
+            <span className="swatch" style={{ "--mood": COLOURS[mood.cluster] }} />
+            {mood.name}
+          </li>
+        ))}
+      </ul>
       <p className="caption">
-        Each dot is a song, placed by the first two principal components of its audio features.
-        Faint dots are the wider catalogue.
+        PC 1 and PC 2 show the first two principal components of the audio features. Bright dots are
+        tracks in this playlist; faint dots are the wider catalogue. Point colors show assigned moods.
       </p>
 
       {result.moods.map((m) => <MoodSection key={m.cluster} mood={m} />)}

@@ -65,8 +65,8 @@ function Header({ path, go }) {
           <span>MoodSort</span>
         </a>
         <nav>
-          {link("/", "Sorter")}
-          {link("/model", "Model")}
+          {link("/", "Home")}
+          {link("/model", "About")}
         </nav>
       </div>
     </header>
@@ -105,12 +105,6 @@ export default function App() {
       <Aurora />
       <Header path={path} go={go} />
       <main className="wrap page" key={meta ? path : "loading"}>{page}</main>
-      <footer className="site-footer">
-        <div className="wrap">
-          <span>AIL-301 Machine Learning Lab, Bahria University Karachi</span>
-          <span>Naveed, Abdullah, Arham Abbas</span>
-        </div>
-      </footer>
     </>
   );
 }
