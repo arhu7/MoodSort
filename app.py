@@ -115,8 +115,8 @@ def build_gallery():
         for track, art in zip(tracks, pool.map(spotify_artwork, [t["id"] for t in tracks])):
             track["art"] = art
     for c, spec in zip(out, COLLECTIONS):
-        # A sound-alike set has no album of its own, so it keeps drawn art.
-        c["art"] = None if spec["key"] == "rdr2" else next((t["art"] for t in c["tracks"] if t["art"]), None)
+        # A sound-alike set has no album of its own, so it uses a local cover.
+        c["art"] = "/static/covers/rdr2.png" if spec["key"] == "rdr2" else next((t["art"] for t in c["tracks"] if t["art"]), None)
     return out
 
 
