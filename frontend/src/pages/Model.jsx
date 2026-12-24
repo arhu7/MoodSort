@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../lib/api.js";
+import { api, FEATURE_LABELS } from "../lib/api.js";
 import CountUp from "../components/CountUp.jsx";
 import { useReveal } from "../lib/reveal.js";
 
@@ -30,21 +30,16 @@ export default function Model() {
         <p className="eyebrow">Model report</p>
         <h1>How the moods were learned.</h1>
         <p className="lede">
-          Based on analysis of the{" "}
-          <a
-            href="https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Spotify Tracks Dataset
-          </a>{" "}
-          from our latest model run.
+          Based on the FMA medium subset by Defferrard, Benzi, Vandergheynst and Bresson (2017).
+          MoodSort selects and scales published Librosa summaries and groups the tracks by acoustic similarity.{" "}
+          <a href="https://github.com/mdeff/fma">FMA dataset</a>{" · "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
         </p>
       </section>
 
       <section className="stats rise" style={{ "--i": 1 }}>
-        <div data-spotlight><CountUp value={r.raw_rows} /><span className="cap">rows in the dataset</span></div>
-        <div data-spotlight><CountUp value={r.tracks} /><span className="cap">unique tracks after cleaning</span></div>
+        <div data-spotlight><CountUp value={r.raw_rows} /><span className="cap">tracks in FMA medium</span></div>
+        <div data-spotlight><CountUp value={r.tracks} /><span className="cap">tracks with usable features</span></div>
         <div data-spotlight><CountUp value={r.genres} /><span className="cap">genres</span></div>
         <div data-spotlight><CountUp value={r.k} duration={700} /><span className="cap">mood clusters</span></div>
       </section>
@@ -77,7 +72,7 @@ export default function Model() {
       <Section>
         <h2>Clustering comparison</h2>
         <p className="note">
-          All models use k = {r.k} and are scored on the same 10,000-track sample.
+          All models use k = {r.k} and are scored on the same {r.comparison_tracks.toLocaleString()} validation tracks.
           Silhouette summarizes group cohesion and separation. Calinski-Harabasz compares group
           separation with within-group spread (higher is better); Davies–Bouldin compares group
           overlap (lower is better). These scores describe cluster structure, not prediction accuracy.
@@ -106,7 +101,7 @@ export default function Model() {
       <Section>
         <h2>Classifiers on the cluster labels</h2>
         <p className="note">
-          Tuned with 5-fold cross validation and scored on a held-out 15% test split. CV macro F1
+          Tuned with 5-fold cross validation and scored on a official FMA test split. CV macro F1
           averages the F1 score across mood classes over five data splits, giving each mood equal
           weight; higher values mean more consistent reproduction of the cluster labels.
         </p>
@@ -134,7 +129,7 @@ export default function Model() {
           <ul className="bars">
             {r.importance.map((row) => (
               <li key={row.feature}>
-                <span>{row.feature}</span>
+                <span>{FEATURE_LABELS[row.feature]}</span>
                 <span className="track"><span className="bar" style={{ "--w": row.value / topImp }} /></span>
                 <span className="r">{f3(row.value)}</span>
               </li>
@@ -144,22 +139,22 @@ export default function Model() {
         <div>
           <h2>Moods</h2>
           <p className="note">
-            These mood names are approximate groupings inferred from audio features, not definitive
-            emotional labels. Energy reflects intensity, valence roughly reflects positive or
-            negative musical tone, and acousticness estimates how likely a track is to sound acoustic.
-            The profile values are scaled from 0 to 1; share is the portion of the full catalogue.
+            Mood names describe acoustic patterns. They are unvalidated as emotion labels.
+            RMS measures signal amplitude, centroid describes where spectral energy is centered,
+            and bandwidth describes how widely that energy is spread. Profiles are scaled from
+            0 to 1 relative to the catalogue.
           </p>
           <div className="table-scroll" role="region" aria-label="Mood cluster profiles" tabIndex={0}>
             <table>
-              <thead><tr><th>Mood</th><th className="r">Share</th><th className="r">Energy</th><th className="r">Valence</th><th className="r">Acoustic</th></tr></thead>
+              <thead><tr><th>Mood</th><th className="r">Share</th><th className="r">RMS</th><th className="r">Centroid</th><th className="r">Bandwidth</th></tr></thead>
               <tbody>
                 {moods.map((m) => (
                   <tr key={m.name}>
                     <td>{m.name}</td>
                     <td className="r">{(100 * m.share).toFixed(1)}%</td>
-                    <td className="r">{m.profile.energy.toFixed(2)}</td>
-                    <td className="r">{m.profile.valence.toFixed(2)}</td>
-                    <td className="r">{m.profile.acousticness.toFixed(2)}</td>
+                    <td className="r">{m.profile.rms.toFixed(2)}</td>
+                    <td className="r">{m.profile.spectral_centroid.toFixed(2)}</td>
+                    <td className="r">{m.profile.spectral_bandwidth.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>

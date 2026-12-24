@@ -54,7 +54,7 @@ function SearchBox({ addedIds, onAdd, busy }) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="What do you want to add?"
+          placeholder="Search by track, artist, genre, or FMA ID"
           autoComplete="off"
           disabled={busy}
         />
@@ -115,8 +115,7 @@ function UploadBox({ onUpload, busy }) {
         <span id="upload-hint">or drop it here. Up to 500 tracks, 2 MB.</span>
       </label>
       <p className="hint">
-        The file needs a Spotify track ID or URI column, or track and artist name columns.
-        Exports from tools such as Exportify work as they are.
+        Use FMA track IDs, track and artist names, or all eight supported Librosa features.
       </p>
     </div>
   );

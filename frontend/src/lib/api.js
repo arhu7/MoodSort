@@ -23,3 +23,14 @@ export const COLOURS = [
 export function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
+
+export const FEATURE_LABELS = {
+  rms: "RMS",
+  rms_std: "RMS variation",
+  spectral_centroid: "Spectral centroid",
+  spectral_bandwidth: "Spectral bandwidth",
+  spectral_contrast: "Spectral contrast",
+  mfcc_2: "MFCC 2",
+  mfcc_3: "MFCC 3",
+  zcr: "Zero-crossing rate",
+};
