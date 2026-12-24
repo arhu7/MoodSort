@@ -7,34 +7,109 @@ import json
 import os
 import re
 import urllib.request
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, request, send_from_directory
+from sklearn.exceptions import InconsistentVersionWarning
 
-from pipeline import BASE_DIR, FEATURES, MODEL_PATH, REPORT_PATH
+from pipeline import BASE_DIR, FEATURES, META, MODEL_PATH, REPORT_PATH
 
 DIST = BASE_DIR / "static" / "dist"
 
 MAX_TRACKS = 500
 TRACK_ID = re.compile(r"(?:track[:/])?([0-9A-Za-z]{22})(?:\?.*)?$")
+UNAVAILABLE = "MoodSort is temporarily unavailable. Please try again later."
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
-bundle = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
-report = json.loads(REPORT_PATH.read_text()) if REPORT_PATH.exists() else None
+def load_model():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InconsistentVersionWarning)
+        model = joblib.load(MODEL_PATH)
 
-if bundle:
-    catalogue = bundle["catalogue"]
-    by_id = pd.Series(catalogue.index, index=catalogue["track_id"])
-    search_text = (catalogue["track_name"] + " " + catalogue["artists"]).str.lower()
-    by_title = pd.Series(
-        catalogue.index,
-        index=(catalogue["track_name"] + "|" + catalogue["artists"].str.split(",").str[0]).str.lower(),
+    tracks = model["catalogue"]
+    if tracks.empty or not set(META + FEATURES).issubset(tracks.columns):
+        raise ValueError("Catalogue is empty or missing required columns")
+    if not tracks.index.is_unique or not tracks["track_id"].is_unique:
+        raise ValueError("Catalogue contains duplicate row indices or track IDs")
+
+    moods = model["moods"]
+    cluster_count = model["kmeans"].n_clusters
+    if len(moods) != cluster_count or {mood["cluster"] for mood in moods} != set(range(cluster_count)):
+        raise ValueError("Mood labels do not match the fitted clusters")
+    if any(not {"name", "blurb", "share", "profile"} <= mood.keys() for mood in moods):
+        raise ValueError("Mood labels are missing required fields")
+    if not model["backdrop"] or len(model["bounds"]) != 4:
+        raise ValueError("Cluster backdrop or bounds are invalid")
+
+    sample = model["scaler"].transform(tracks[FEATURES].iloc[:1])
+    model["kmeans"].predict(sample)
+    model["kmeans"].transform(sample)
+    if model["pca"].transform(sample).shape != (1, 2):
+        raise ValueError("PCA must produce two coordinates")
+
+    ids = pd.Series(tracks.index, index=tracks["track_id"])
+    search = (tracks["track_name"] + " " + tracks["artists"]).str.lower()
+    titles = pd.Series(
+        tracks.index,
+        index=(tracks["track_name"] + "|" + tracks["artists"].str.split(",").str[0]).str.lower(),
     )
-    by_title = by_title[~by_title.index.duplicated()]
+    return model, tracks, ids, search, titles[~titles.index.duplicated()]
+
+
+def load_report():
+    evaluation = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    for key in ("raw_rows", "tracks", "genres", "k", "stability_ari", "held_out_silhouette", "pca_variance"):
+        if type(evaluation[key]) not in (int, float):
+            raise ValueError(f"Expected a number for report field {key}")
+    cluster_metrics = {"model", "silhouette", "davies_bouldin", "calinski_harabasz"}
+    required_fields = {
+        "k_table": {"k", "inertia", "silhouette"},
+        "comparison": cluster_metrics,
+        "baselines": cluster_metrics,
+        "classifiers": {"model", "cv_macro_f1", "test_accuracy", "test_macro_f1"},
+        "importance": {"feature", "value"},
+        "moods": {"cluster", "name", "blurb", "share", "profile"},
+    }
+    for key, fields in required_fields.items():
+        rows = evaluation[key]
+        if not isinstance(rows, list) or not rows or not all(
+            isinstance(row, dict) and fields <= row.keys() for row in rows
+        ):
+            raise ValueError(f"Missing required records or fields in report section {key}")
+    if evaluation["features"] != FEATURES:
+        raise ValueError("Report features do not match the application")
+    if bundle is not None and (
+        evaluation["tracks"] != len(catalogue)
+        or evaluation["k"] != len(bundle["moods"])
+        or evaluation["moods"] != bundle["moods"]
+    ):
+        raise ValueError("Report does not match the deployed model bundle")
+    return evaluation
+
+
+def load_artifact(path, loader):
+    try:
+        return loader()
+    except FileNotFoundError:
+        app.logger.error("MoodSort artifact is missing: %s", path)
+    except InconsistentVersionWarning as exc:
+        app.logger.error("MoodSort model %s is incompatible: trained with scikit-learn %s, running %s",
+                         path, exc.original_sklearn_version, exc.current_sklearn_version)
+    except Exception:
+        app.logger.exception("MoodSort artifact %s is unreadable, invalid or incompatible", path)
+    return None
+
+
+bundle = None
+model_state = load_artifact(MODEL_PATH, load_model)
+if model_state is not None:
+    bundle, catalogue, by_id, search_text, by_title = model_state
+report = load_artifact(REPORT_PATH, load_report)
 
 
 GALLERY_SIZE = 12
@@ -208,8 +283,8 @@ def rows_from_upload(frame):
 def spa():
     """Serve the React app; it routes between the Sorter and Model pages."""
     if not (DIST / "index.html").exists():
-        return ("The frontend has not been built. Run `npm install` and `npm run build` "
-                "in the frontend folder.", 503, {"Content-Type": "text/plain"})
+        app.logger.error("MoodSort frontend is missing: %s", DIST / "index.html")
+        return UNAVAILABLE, 503, {"Content-Type": "text/plain"}
     response = send_from_directory(DIST, "index.html")
     response.headers["Cache-Control"] = "no-cache"
     return response
@@ -235,10 +310,23 @@ def meta():
     })
 
 
+@app.get("/healthz")
+def health():
+    ready = bundle is not None and report is not None
+    return jsonify({"status": "ok" if ready else "unavailable",
+                    "model": bundle is not None, "report": report is not None}), 200 if ready else 503
+
+
+@app.before_request
+def require_model():
+    if bundle is None and request.endpoint in {"search", "sample", "gallery_json", "backdrop", "sort_ids", "upload"}:
+        return jsonify({"error": UNAVAILABLE}), 503
+
+
 @app.get("/api/report")
 def report_json():
-    if not report:
-        return jsonify({"error": "The model has not been trained yet."}), 503
+    if report is None:
+        return jsonify({"error": UNAVAILABLE}), 503
     return jsonify(report)
 
 
@@ -263,8 +351,6 @@ def sample():
 @app.get("/api/gallery")
 def gallery_json():
     global _gallery
-    if not bundle:
-        return jsonify([])
     _gallery = _gallery or build_gallery()  # built once, on first request
     return jsonify(_gallery)
 

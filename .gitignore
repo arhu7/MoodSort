@@ -3,4 +3,6 @@ __pycache__/
 data/*.csv
 models/*.joblib
 models/report.json
+models/.artifacts.*/
 frontend/node_modules/
+.idea/
