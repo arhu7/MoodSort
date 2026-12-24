@@ -2,35 +2,40 @@
 
     python app.py        then open http://127.0.0.1:5000
 """
+import hashlib
 import io
 import json
+import math
 import os
 import re
-import urllib.request
 import warnings
-from concurrent.futures import ThreadPoolExecutor
 
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, request, send_from_directory
 from sklearn.exceptions import InconsistentVersionWarning
 
-from pipeline import BASE_DIR, FEATURES, META, MODEL_PATH, REPORT_PATH
+from pipeline import BASE_DIR, DATASET, FEATURES, META, MODEL_PATH, REPORT_PATH
 
 DIST = BASE_DIR / "static" / "dist"
 
 MAX_TRACKS = 500
-TRACK_ID = re.compile(r"(?:track[:/])?([0-9A-Za-z]{22})(?:\?.*)?$")
+TRACK_ID = re.compile(r"(?:fma:)?([0-9]{1,9})")
 UNAVAILABLE = "MoodSort is temporarily unavailable. Please try again later."
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+
 
 def load_model():
     with warnings.catch_warnings():
         warnings.simplefilter("error", InconsistentVersionWarning)
         model = joblib.load(MODEL_PATH)
 
+    if model.get("dataset") != DATASET or model.get("features") != FEATURES:
+        raise ValueError(f"Expected the {DATASET} model schema. Provision an FMA-trained bundle.")
+    if not model.get("report_sha256"):
+        raise ValueError("Bundle is missing its evaluation report checksum")
     tracks = model["catalogue"]
     if tracks.empty or not set(META + FEATURES).issubset(tracks.columns):
         raise ValueError("Catalogue is empty or missing required columns")
@@ -53,17 +58,25 @@ def load_model():
         raise ValueError("PCA must produce two coordinates")
 
     ids = pd.Series(tracks.index, index=tracks["track_id"])
-    search = (tracks["track_name"] + " " + tracks["artists"]).str.lower()
-    titles = pd.Series(
-        tracks.index,
-        index=(tracks["track_name"] + "|" + tracks["artists"].str.split(",").str[0]).str.lower(),
-    )
+    search = (tracks["track_name"] + " " + tracks["artists"] + " "
+              + tracks["album_name"] + " " + tracks["track_genre"]).str.casefold()
+    ranked = tracks.sort_values("listens", ascending=False, kind="stable")
+    keys = pd.MultiIndex.from_arrays([
+        ranked["track_name"].str.strip().str.casefold(),
+        ranked["artists"].str.strip().str.casefold(),
+    ])
+    titles = pd.Series(ranked.index, index=keys)
     return model, tracks, ids, search, titles[~titles.index.duplicated()]
 
 
 def load_report():
-    evaluation = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
-    for key in ("raw_rows", "tracks", "genres", "k", "stability_ari", "held_out_silhouette", "pca_variance"):
+    payload = REPORT_PATH.read_text(encoding="utf-8").encode("utf-8")
+    evaluation = json.loads(payload)
+    if evaluation.get("dataset") != DATASET:
+        raise ValueError(f"Expected an evaluation report for {DATASET}")
+    if bundle is not None and hashlib.sha256(payload).hexdigest() != bundle["report_sha256"]:
+        raise ValueError("Report checksum does not match the deployed model bundle")
+    for key in ("raw_rows", "tracks", "genres", "k", "comparison_tracks", "stability_ari", "held_out_silhouette", "pca_variance"):
         if type(evaluation[key]) not in (int, float):
             raise ValueError(f"Expected a number for report field {key}")
     cluster_metrics = {"model", "silhouette", "davies_bouldin", "calinski_harabasz"}
@@ -114,84 +127,26 @@ report = load_artifact(REPORT_PATH, load_report)
 
 GALLERY_SIZE = 12
 
-# Curated collections for the gallery. Each rule picks catalogue rows; the
-# most popular distinct songs are shown. The Red Dead Redemption 2 score is
-# not in the Kaggle dataset, so that collection is built from its sound
-# instead: slow, acoustic, darker Western genres.
 COLLECTIONS = [
-    {
-        "key": "rdr2",
-        "title": "Red Dead Redemption 2",
-        "tagline": "Dust, campfires and long rides",
-        "note": "The game's own score is not in the dataset, so these are catalogue songs with its sound.",
-        "rule": lambda c: (
-            c["track_genre"].isin(["bluegrass", "honky-tonk", "country", "folk"])
-            & (c["acousticness"] > 0.6) & (c["energy"] < 0.5) & (c["valence"] < 0.5)
-        ),
-    },
-    {
-        "key": "aot",
-        "title": "Attack on Titan",
-        "tagline": "Openings, endings and the score",
-        "note": None,
-        "rule": lambda c: (
-            c["album_name"].str.contains("attack on titan|shingeki", case=False)
-            | c["artists"].str.contains("Linked Horizon", case=False)
-            | (c["artists"].str.contains("Shinsei Kamattechan") & c["track_name"].str.startswith("Boku no Sensou"))
-            | (c["artists"].str.contains("Higuchi Ai") & c["track_name"].str.startswith("Akuma no Ko"))
-        ),
-    },
-    {
-        "key": "linkinpark",
-        "title": "Linkin Park",
-        "tagline": "Hybrid Theory to One More Light",
-        "note": None,
-        "rule": lambda c: c["artists"].str.contains("Linkin Park", case=False),
-    },
-    {
-        "key": "billie",
-        "title": "Billie Eilish",
-        "tagline": "Whispers, bass and heartbreak",
-        "note": None,
-        "rule": lambda c: c["artists"].str.contains("Billie Eilish", case=False),
-    },
+    ("folk", "Folk", "Acoustic traditions and songwriters"),
+    ("electronic", "Electronic", "Synth textures and electronic rhythms"),
+    ("rock", "Rock", "Guitars across the FMA catalogue"),
+    ("jazz", "Jazz", "Improvisation and ensemble playing"),
 ]
-
-
-def spotify_artwork(track_id):
-    """Official album art URL for a track, from Spotify's public oEmbed endpoint.
-
-    The image stays on Spotify's servers: the page links to it, it is never
-    copied or converted here.
-    """
-    url = f"https://open.spotify.com/oembed?url=spotify:track:{track_id}"
-    try:
-        with urllib.request.urlopen(url, timeout=6) as response:
-            return json.load(response).get("thumbnail_url")
-    except Exception:
-        return None
 
 
 def build_gallery():
     out = []
-    for spec in COLLECTIONS:
-        hits = catalogue[spec["rule"](catalogue)].sort_values("popularity", ascending=False)
-        # Drop TV-size cuts, edits and other versions of the same song.
-        base = hits["track_name"].str.lower().str.replace(r"\s*[-(\[].*$", "", regex=True).str.strip()
-        hits = hits[~base.duplicated()].head(GALLERY_SIZE)
-        out.append({
-            **{k: spec[k] for k in ("key", "title", "tagline", "note")},
-            "tracks": [track_json(r) for _, r in hits.iterrows()],
-        })
-
-    # Look up every cover in parallel, once.
-    tracks = [t for c in out for t in c["tracks"]]
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        for track, art in zip(tracks, pool.map(spotify_artwork, [t["id"] for t in tracks])):
-            track["art"] = art
-    for c, spec in zip(out, COLLECTIONS):
-        # A sound-alike set has no album of its own, so it uses a local cover.
-        c["art"] = "/static/covers/rdr2.png" if spec["key"] == "rdr2" else next((t["art"] for t in c["tracks"] if t["art"]), None)
+    for key, genre, tagline in COLLECTIONS:
+        hits = catalogue[catalogue["track_genre"] == genre].sort_values("listens", ascending=False, kind="stable")
+        hits = hits.drop_duplicates("artists").head(GALLERY_SIZE)
+        if not hits.empty:
+            out.append({
+                "key": key,
+                "title": genre,
+                "tagline": tagline,
+                "tracks": [track_json(row) for _, row in hits.iterrows()],
+            })
     return out
 
 
@@ -199,8 +154,8 @@ _gallery = None
 
 
 def parse_track_id(value):
-    match = TRACK_ID.search(str(value).strip())
-    return match.group(1) if match else None
+    match = TRACK_ID.fullmatch(str(value).strip())
+    return str(int(match[1])) if match else None
 
 
 def track_json(row):
@@ -239,20 +194,16 @@ def sort_tracks(rows, unmatched=()):
 
 
 def rows_from_upload(frame):
-    """Turn an uploaded playlist CSV into catalogue rows.
-
-    Accepts files that carry Spotify track IDs or URIs, files with track and
-    artist names, and files that already contain the audio features.
-    """
-    cols = {re.sub(r"[^a-z]", "", c.lower()): c for c in frame.columns}
+    """Match uploaded FMA IDs or names, or read compatible Librosa summaries."""
+    cols = {re.sub(r"[^a-z0-9]", "", c.lower()): c for c in frame.columns}
 
     def pick(*names):
         return next((cols[n] for n in names if n in cols), None)
 
-    id_col = pick("trackid", "trackuri", "spotifyid", "uri", "spotifyuri", "trackurl", "url", "id")
+    id_col = pick("fmatrackid", "fmaid", "trackid", "id")
     name_col = pick("trackname", "name", "title", "track")
     artist_col = pick("artistnames", "artistname", "artists", "artist")
-    feature_cols = {f: cols.get(f) for f in FEATURES}
+    feature_cols = {f: cols.get(f.replace("_", "")) for f in FEATURES}
 
     found, unmatched = [], []
     for _, line in frame.head(MAX_TRACKS).iterrows():
@@ -261,20 +212,26 @@ def rows_from_upload(frame):
         if id_col:
             idx = by_id.get(parse_track_id(line[id_col]))
         if idx is None and name_col and artist_col:
-            first_artist = re.split(r"[,;]", str(line[artist_col]))[0].strip()
-            idx = by_title.get(f"{line[name_col]}|{first_artist}".lower())
+            key = (line[name_col].strip().casefold(), line[artist_col].strip().casefold())
+            idx = by_title.get(key)
         if idx is not None:
             found.append(catalogue.loc[idx])
-        elif all(feature_cols.values()) and line[list(feature_cols.values())].notna().all():
-            found.append(pd.Series({
-                "track_id": parse_track_id(line[id_col]) if id_col else "",
-                "track_name": label,
-                "artists": str(line[artist_col]) if artist_col else "",
-                "album_name": "", "track_genre": "",
-                **{f: float(line[c]) for f, c in feature_cols.items()},
-            }))
-        else:
-            unmatched.append(label)
+            continue
+
+        if all(feature_cols.values()):
+            try:
+                values = {feature: float(line[col]) for feature, col in feature_cols.items()}
+            except ValueError:
+                pass
+            else:
+                if values["rms"] > 0 and all(math.isfinite(value) for value in values.values()):
+                    found.append(pd.Series({
+                        "track_id": None, "track_name": label,
+                        "artists": line[artist_col] if artist_col else "",
+                        "album_name": "", "track_genre": "", **values,
+                    }))
+                    continue
+        unmatched.append(label)
     return pd.DataFrame(found), unmatched
 
 
@@ -332,19 +289,23 @@ def report_json():
 
 @app.get("/api/search")
 def search():
-    terms = request.args.get("q", "").lower().split()
+    query = request.args.get("q", "").strip()
+    track_id = parse_track_id(query)
+    if track_id in by_id.index:
+        return jsonify([track_json(catalogue.loc[by_id[track_id]])])
+    terms = query.casefold().split()
     if not terms or len(" ".join(terms)) < 2:
         return jsonify([])
     mask = search_text.str.contains(terms[0], regex=False)
     for term in terms[1:]:
         mask &= search_text.str.contains(term, regex=False)
-    hits = catalogue[mask].nlargest(8, "popularity")
+    hits = catalogue[mask].nlargest(8, "listens")
     return jsonify([track_json(r) for _, r in hits.iterrows()])
 
 
 @app.get("/api/sample")
 def sample():
-    picks = catalogue[catalogue["popularity"] >= 60].sample(36)
+    picks = catalogue.sample(min(36, len(catalogue)))
     return jsonify([track_json(r) for _, r in picks.iterrows()])
 
 
@@ -362,7 +323,10 @@ def backdrop():
 
 @app.post("/api/sort")
 def sort_ids():
-    raw = (request.get_json(silent=True) or {}).get("tracks", [])[:MAX_TRACKS]
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("tracks"), list):
+        return jsonify({"error": "Send a list of FMA track IDs in tracks."}), 400
+    raw = body["tracks"][:MAX_TRACKS]
     ids = [parse_track_id(v) for v in raw]
     known = [i for i in dict.fromkeys(ids) if i in by_id.index]
     unmatched = [str(v) for v, i in zip(raw, ids) if i not in by_id.index]
@@ -377,7 +341,7 @@ def upload():
     if not file:
         return jsonify({"error": "No file received."}), 400
     try:
-        frame = pd.read_csv(io.BytesIO(file.read()))
+        frame = pd.read_csv(io.BytesIO(file.read()), dtype=str, keep_default_na=False)
     except Exception:
         return jsonify({"error": "That file could not be read as CSV."}), 400
     rows, unmatched = rows_from_upload(frame)

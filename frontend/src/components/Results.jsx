@@ -1,9 +1,9 @@
 import { memo, useEffect, useState } from "react";
 import MoodMap from "./MoodMap.jsx";
-import { COLOURS, getBackdrop, plural } from "../lib/api.js";
+import { COLOURS, FEATURE_LABELS, getBackdrop, plural } from "../lib/api.js";
 import { useReveal } from "../lib/reveal.js";
 
-const PROFILE = ["energy", "valence", "danceability", "acousticness", "tempo"];
+const PROFILE = ["rms", "spectral_centroid", "spectral_bandwidth", "spectral_contrast", "zcr"];
 
 const MoodSection = memo(function MoodSection({ mood }) {
   const colour = COLOURS[mood.cluster];
@@ -22,7 +22,7 @@ const MoodSection = memo(function MoodSection({ mood }) {
         <ul className="profile">
           {PROFILE.map((f) => (
             <li key={f}>
-              <span>{f}</span>
+              <span>{FEATURE_LABELS[f]}</span>
               <i><b style={{ "--w": mood.profile[f] }} /></i>
             </li>
           ))}
@@ -49,7 +49,7 @@ const MoodSection = memo(function MoodSection({ mood }) {
 
 function downloadCsv(result) {
   const quote = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = ["mood,track_name,artists,album,genre,track_id"];
+  const lines = ["mood,track_name,artists,album,genre,fma_track_id"];
   result.moods.forEach((m) => m.tracks.forEach((t) => {
     lines.push([m.name, t.name, t.artists, t.album, t.genre, t.id].map(quote).join(","));
   }));

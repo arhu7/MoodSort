@@ -2,7 +2,7 @@
   "use strict";
 
   const COLOURS = ["#b08d57", "#8a9aa3", "#a8624a", "#d8c9a8", "#6f8573", "#8d6f8f", "#c4a27a", "#5f7d8c", "#9c8f80"];
-  const PROFILE = ["energy", "valence", "danceability", "acousticness", "tempo"];
+  const PROFILE = ["rms", "spectral_centroid", "spectral_bandwidth", "spectral_contrast", "zcr"];
   const MAP = { w: 640, h: 360, pad: 18 };
 
   const $ = (id) => document.getElementById(id);

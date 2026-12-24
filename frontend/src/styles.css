@@ -484,7 +484,7 @@ input[type="search"]:focus { outline: none; border-color: var(--text); backgroun
 .mood-head p { margin: 6px 0 0; color: var(--sub); font-size: 14px; }
 
 .profile { list-style: none; margin: 0; padding: 0; font-size: 11px; color: var(--sub); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.profile li { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; height: 20px; }
+.profile li { display: grid; grid-template-columns: 132px 1fr; align-items: center; gap: 10px; height: 20px; }
 .profile i { display: block; height: 4px; background: #4d4d4d; border-radius: 999px; position: relative; overflow: hidden; }
 .profile i b {
   position: absolute; inset: 0; background: var(--mood, var(--green)); border-radius: 999px;
@@ -576,17 +576,14 @@ th.r, td.r { padding-left: 12px; }
 .tracklist ol { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 24px; }
 .tracklist li {
   break-inside: avoid;
-  display: grid; grid-template-columns: 22px 40px minmax(0, 1fr) minmax(0, 0.7fr) auto auto; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: 22px 40px minmax(0, 1fr) minmax(0, 0.7fr) auto; gap: 12px; align-items: center;
   padding: 7px 8px; border-radius: 4px; font-size: 13px;
   animation: slide-in 0.35s ease both; animation-delay: calc(var(--n) * 25ms);
 }
 .tracklist li:hover { background: rgba(255, 255, 255, 0.07); }
 .tracklist .idx { color: var(--sub); font-variant-numeric: tabular-nums; }
 .tracklist .dim { color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
-img.cover { object-fit: cover; }
-.thumb { display: block; width: 40px; height: 40px; border-radius: 4px; object-fit: cover; background: var(--surface-3); }
-.spotify-link { color: var(--dim); display: grid; place-items: center; padding: 4px; border-radius: 4px; transition: color 0.15s; }
-.spotify-link:hover { color: var(--green); }
+.thumb { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 4px; background: var(--surface-3); color: var(--sub); }
 .add-pill {
   cursor: pointer; border: 1px solid #727272; background: none; color: var(--text);
   font: 700 12px var(--sans); padding: 4px 12px; border-radius: 999px;
@@ -653,7 +650,7 @@ tr.muted td { color: var(--dim); }
   .stats { grid-template-columns: 1fr 1fr; }
   .table-scroll table { min-width: 520px; }
   .hide-sm { display: none; }
-  .tracklist li { grid-template-columns: 20px 40px minmax(0, 1fr) auto auto; }
+  .tracklist li { grid-template-columns: 20px 40px minmax(0, 1fr) auto; }
   .tracklist-head { flex-direction: column; }
   .summary { flex-direction: column; align-items: flex-start; }
 }

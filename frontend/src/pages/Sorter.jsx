@@ -137,7 +137,7 @@ export default function Sorter({ meta }) {
           </h1>
           <p className="lede rise" style={{ "--i": 2 }}>
             Build a playlist or upload one. K-Means clustering groups the songs into {meta.k} moods
-            using eight audio features, learned from a catalogue of {meta.catalogue_size.toLocaleString()} tracks.
+            using eight Librosa features from {meta.catalogue_size.toLocaleString()} Free Music Archive tracks.
           </p>
           <ul className="chips rise" style={{ "--i": 3 }} aria-label="Moods the model knows">
             {meta.moods.map((m, i) => (

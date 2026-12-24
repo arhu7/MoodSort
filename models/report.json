@@ -1,0 +1,239 @@
+{
+  "dataset": "fma-medium",
+  "raw_rows": 25000,
+  "tracks": 25000,
+  "genres": 16,
+  "features": [
+    "rms",
+    "rms_std",
+    "spectral_centroid",
+    "spectral_bandwidth",
+    "spectral_contrast",
+    "mfcc_2",
+    "mfcc_3",
+    "zcr"
+  ],
+  "k": 4,
+  "comparison_tracks": 2505,
+  "k_table": [
+    {
+      "k": 2,
+      "inertia": 115055.1,
+      "silhouette": 0.2579
+    },
+    {
+      "k": 3,
+      "inertia": 97917.2,
+      "silhouette": 0.2029
+    },
+    {
+      "k": 4,
+      "inertia": 85740.3,
+      "silhouette": 0.1972
+    },
+    {
+      "k": 5,
+      "inertia": 79271.4,
+      "silhouette": 0.1814
+    },
+    {
+      "k": 6,
+      "inertia": 73867.4,
+      "silhouette": 0.1829
+    },
+    {
+      "k": 7,
+      "inertia": 69123.1,
+      "silhouette": 0.1747
+    },
+    {
+      "k": 8,
+      "inertia": 65533.8,
+      "silhouette": 0.1716
+    },
+    {
+      "k": 9,
+      "inertia": 62828.4,
+      "silhouette": 0.1625
+    },
+    {
+      "k": 10,
+      "inertia": 60347.3,
+      "silhouette": 0.1614
+    }
+  ],
+  "comparison": [
+    {
+      "model": "K-Means",
+      "silhouette": 0.1972,
+      "davies_bouldin": 1.4716,
+      "calinski_harabasz": 786.2
+    },
+    {
+      "model": "Agglomerative (Ward)",
+      "silhouette": 0.1684,
+      "davies_bouldin": 1.6475,
+      "calinski_harabasz": 623.7
+    },
+    {
+      "model": "Gaussian mixture",
+      "silhouette": 0.1258,
+      "davies_bouldin": 4.1214,
+      "calinski_harabasz": 441.2
+    }
+  ],
+  "baselines": [
+    {
+      "model": "K-Means on unscaled features",
+      "silhouette": 0.1268,
+      "davies_bouldin": 2.0219,
+      "calinski_harabasz": 586.5
+    },
+    {
+      "model": "Random assignment",
+      "silhouette": -0.0119,
+      "davies_bouldin": 46.1022,
+      "calinski_harabasz": 0.9
+    }
+  ],
+  "stability_ari": 0.9976,
+  "held_out_silhouette": 0.1994,
+  "classifiers": [
+    {
+      "model": "K-Nearest Neighbour",
+      "best_params": {
+        "n_neighbors": 21
+      },
+      "cv_macro_f1": 0.9658,
+      "test_accuracy": 0.9666,
+      "test_macro_f1": 0.9673
+    },
+    {
+      "model": "Decision Tree",
+      "best_params": {
+        "max_depth": 12
+      },
+      "cv_macro_f1": 0.9213,
+      "test_accuracy": 0.923,
+      "test_macro_f1": 0.9225
+    },
+    {
+      "model": "Random Forest",
+      "best_params": {
+        "max_depth": null,
+        "n_estimators": 200
+      },
+      "cv_macro_f1": 0.962,
+      "test_accuracy": 0.9709,
+      "test_macro_f1": 0.9709
+    },
+    {
+      "model": "Majority-class baseline",
+      "best_params": {},
+      "cv_macro_f1": null,
+      "test_accuracy": 0.3459,
+      "test_macro_f1": 0.1285
+    }
+  ],
+  "importance": [
+    {
+      "feature": "spectral_centroid",
+      "value": 0.2283
+    },
+    {
+      "feature": "rms_std",
+      "value": 0.18
+    },
+    {
+      "feature": "mfcc_3",
+      "value": 0.1152
+    },
+    {
+      "feature": "spectral_bandwidth",
+      "value": 0.1073
+    },
+    {
+      "feature": "rms",
+      "value": 0.1062
+    },
+    {
+      "feature": "zcr",
+      "value": 0.0944
+    },
+    {
+      "feature": "spectral_contrast",
+      "value": 0.0845
+    },
+    {
+      "feature": "mfcc_2",
+      "value": 0.084
+    }
+  ],
+  "pca_variance": 0.6561,
+  "moods": [
+    {
+      "cluster": 0,
+      "name": "Dynamic",
+      "blurb": "More variation in amplitude over time.",
+      "share": 0.2491,
+      "profile": {
+        "rms": 0.657,
+        "rms_std": 0.657,
+        "spectral_centroid": 0.445,
+        "spectral_bandwidth": 0.551,
+        "spectral_contrast": 0.288,
+        "mfcc_2": 0.436,
+        "mfcc_3": 0.478,
+        "zcr": 0.316
+      }
+    },
+    {
+      "cluster": 1,
+      "name": "Warm",
+      "blurb": "More of the spectrum sits at lower frequencies.",
+      "share": 0.2398,
+      "profile": {
+        "rms": 0.248,
+        "rms_std": 0.27,
+        "spectral_centroid": 0.149,
+        "spectral_bandwidth": 0.245,
+        "spectral_contrast": 0.632,
+        "mfcc_2": 0.673,
+        "mfcc_3": 0.679,
+        "zcr": 0.135
+      }
+    },
+    {
+      "cluster": 2,
+      "name": "Soft",
+      "blurb": "Lower sustained amplitude and gentler level changes.",
+      "share": 0.3382,
+      "profile": {
+        "rms": 0.335,
+        "rms_std": 0.266,
+        "spectral_centroid": 0.372,
+        "spectral_bandwidth": 0.413,
+        "spectral_contrast": 0.3,
+        "mfcc_2": 0.597,
+        "mfcc_3": 0.286,
+        "zcr": 0.363
+      }
+    },
+    {
+      "cluster": 3,
+      "name": "Bright",
+      "blurb": "More of the spectrum sits at higher frequencies.",
+      "share": 0.1729,
+      "profile": {
+        "rms": 0.411,
+        "rms_std": 0.406,
+        "spectral_centroid": 0.784,
+        "spectral_bandwidth": 0.792,
+        "spectral_contrast": 0.28,
+        "mfcc_2": 0.182,
+        "mfcc_3": 0.465,
+        "zcr": 0.689
+      }
+    }
+  ]
+}

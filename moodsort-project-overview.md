@@ -1,12 +1,5 @@
 # MoodSort — Project Overview
 
-MoodSort is a playlist mood-sorting application.
+MoodSort groups playlists by acoustic similarity using K-Means on eight published Librosa features from the Free Music Archive medium subset. Its mood labels describe cluster sound characteristics, such as amplitude and spectral brightness.
 
-According to the repository description, the project:
-- Uses K-Means clustering on eight Spotify audio features from 81,198 tracks.
-- Organizes music into six moods: Calm, Intense, Spoken, Instrumental, Upbeat, and Melancholic.
-- Uses a Random Forest model to reproduce the mood labels.
-- Is built with Flask and React.
-- Lets users search for or upload a playlist and view songs on an interactive mood map.
-
-This file is a short documentation contribution. It does not change the application's code or behavior.
+The Flask API supports FMA catalogue search, genre collections, and CSV playlist imports. The React interface visualizes the results on a two-dimensional PCA map. The model report compares clustering methods and shows how well classifiers reproduce the generated labels.

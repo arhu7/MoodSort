@@ -1,24 +1,5 @@
 import { memo, useState } from "react";
 
-// Album art is shown straight from Spotify's image server, as Spotify serves
-// it. If it fails to load, the drawn cover takes its place.
-function Art({ src, alt, kind, className = "" }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return kind ? <Cover kind={kind} /> : <span className={`thumb thumb-empty ${className}`} />;
-  return (
-    <img
-      className={className}
-      src={src}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      width="300"
-      height="300"
-      onError={() => setFailed(true)}
-    />
-  );
-}
 import Cover from "./Cover.jsx";
 import Equalizer from "./Equalizer.jsx";
 import { api, plural } from "../lib/api.js";
@@ -44,8 +25,7 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
           <h2 id="gallery-title">Start from a gallery</h2>
         </div>
         <p className="note">
-          Open a collection to add its songs, or sort the whole set in one go.
-          Album art is shown from Spotify.
+          Add tracks from a Free Music Archive genre collection, or sort the whole collection.
         </p>
       </div>
 
@@ -65,7 +45,7 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
               data-spotlight
             >
               <span className="cover-wrap">
-                <Art src={c.art} alt="" kind={c.key} className="cover" />
+                <Cover kind={c.key} />
                 <span
                   className="play"
                   role="presentation"
@@ -91,7 +71,6 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
           <div className="tracklist-head">
             <div>
               <h3>{active.title}</h3>
-              {active.note && <p className="note">{active.note}</p>}
             </div>
             <div className="tracklist-actions">
               <button className="btn" disabled={busy} onClick={() => onAddAll(active.tracks)}>Add all</button>
@@ -104,19 +83,9 @@ function Gallery({ addedIds, onAdd, onAddAll, onSortNow, busy }) {
               return (
                 <li key={t.id} style={{ "--n": i }}>
                   <span className="idx">{i + 1}</span>
-                  <Art src={t.art} alt="" className="thumb" />
+                  <span className="thumb" aria-hidden="true"><Equalizer bars={3} /></span>
                   <span className="song"><b>{t.name}</b><span>{t.artists}</span></span>
                   <span className="dim hide-sm">{t.album}</span>
-                  <a
-                    className="spotify-link"
-                    href={`https://open.spotify.com/track/${t.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${t.name} on Spotify`}
-                    title="Open on Spotify"
-                  >
-                    <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z" /></svg>
-                  </a>
                   <button type="button" className={`add-pill${added ? " added" : ""}`} disabled={added || busy} onClick={() => onAdd(t)}>
                     {added ? "Added" : "Add"}
                   </button>

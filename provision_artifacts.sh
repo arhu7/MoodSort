@@ -2,7 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-: "${MOODSORT_ARTIFACT_REPO:?Set the private GitHub artifact repository as owner/repo}"
+validate() {
+    python -c 'from app import app; raise SystemExit(app.test_client().get("/healthz").status_code != 200)'
+}
+
+if [[ -z ${MOODSORT_ARTIFACT_REPO:-} ]]; then
+    validate
+    exit
+fi
+
 : "${MOODSORT_ARTIFACT_TOKEN:?Set a read-only GitHub token for the artifact repository}"
 : "${MOODSORT_MODEL_ASSET_ID:?Set the GitHub release asset ID for moodsort.joblib}"
 : "${MOODSORT_REPORT_ASSET_ID:?Set the GitHub release asset ID for report.json}"
@@ -32,4 +40,4 @@ download report.json "$MOODSORT_REPORT_ASSET_ID"
         sha256sum --check --strict
 )
 mv "$staging/moodsort.joblib" "$staging/report.json" models/
-python -c 'from app import app; raise SystemExit(app.test_client().get("/healthz").status_code != 200)'
+validate

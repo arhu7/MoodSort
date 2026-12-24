@@ -42,7 +42,7 @@
 <section class="report">
   <h2>Clustering comparison</h2>
   <p class="note">
-    All models use k = {{ r.k }} and are scored on the same 10,000-track sample.
+    All models use k = {{ r.k }} and are scored on the same validation split.
     Higher is better for silhouette and Calinski-Harabasz; lower is better for Davies-Bouldin.
   </p>
   <table>
@@ -64,7 +64,7 @@
 
 <section class="report">
   <h2>Classifiers on the cluster labels</h2>
-  <p class="note">Tuned with 5-fold cross validation and scored on a held-out 15% test split.</p>
+  <p class="note">Tuned with 5-fold cross validation and scored on a official FMA test split.</p>
   <table>
     <thead><tr><th>Model</th><th class="r">CV macro F1</th><th class="r">Test accuracy</th><th class="r">Test macro F1</th></tr></thead>
     <tbody>
@@ -95,10 +95,10 @@
     <h2>Moods</h2>
     <p class="note">Named from each cluster centroid. Share is of the whole catalogue.</p>
     <table>
-      <thead><tr><th>Mood</th><th class="r">Share</th><th class="r">Energy</th><th class="r">Valence</th><th class="r">Acoustic</th></tr></thead>
+      <thead><tr><th>Mood</th><th class="r">Share</th><th class="r">RMS</th><th class="r">Centroid</th><th class="r">Bandwidth</th></tr></thead>
       <tbody>
       {% for m in r.moods | sort(attribute="share", reverse=true) %}
-        <tr><td>{{ m.name }}</td><td class="r">{{ "%.1f" | format(100 * m.share) }}%</td><td class="r">{{ "%.2f" | format(m.profile.energy) }}</td><td class="r">{{ "%.2f" | format(m.profile.valence) }}</td><td class="r">{{ "%.2f" | format(m.profile.acousticness) }}</td></tr>
+        <tr><td>{{ m.name }}</td><td class="r">{{ "%.1f" | format(100 * m.share) }}%</td><td class="r">{{ "%.2f" | format(m.profile.rms) }}</td><td class="r">{{ "%.2f" | format(m.profile.spectral_centroid) }}</td><td class="r">{{ "%.2f" | format(m.profile.spectral_bandwidth) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
